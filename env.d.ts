@@ -1,0 +1,25 @@
+declare const console: {
+  log(...args: unknown[]): void;
+};
+
+declare const process: {
+  readonly argv: readonly string[];
+  exit(code?: number): never;
+};
+
+declare const performance: {
+  now(): number;
+};
+
+declare module 'node:assert/strict' {
+  const assert: {
+    equal(actual: unknown, expected: unknown, message?: string): void;
+    deepEqual(actual: unknown, expected: unknown, message?: string): void;
+    ok(value: unknown, message?: string): void;
+  };
+  export default assert;
+}
+
+declare module 'node:test' {
+  export default function test(name: string, fn: () => void | Promise<void>): void;
+}
