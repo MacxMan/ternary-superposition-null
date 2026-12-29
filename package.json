@@ -1,7 +1,7 @@
 {
   "name": "ternary-superposition-null",
   "version": "1.0.0",
-  "description": "Exact null boundary for random 1.58-bit ternary vs. 1-bit binary superposition under matched Shannon bit budgets and nonlinearities.",
+  "description": "Random ternary and binary feature superposition at matched dimensions and information budgets.",
   "type": "module",
   "license": "MIT",
   "engines": {

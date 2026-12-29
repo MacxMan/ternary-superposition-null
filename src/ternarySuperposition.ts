@@ -1,12 +1,4 @@
-/**
- * 1.58-Bit Ternary vs. 1-Bit Binary Superposition Falsification
- *
- * Tests whether unstructured i.i.d. 1.58-bit ternary weights {-1, 0, +1} exhibit
- * a genuine phase transition or super-linear interference reduction over 1-bit
- * binary weights {-1, +1} in superposed feature representations, or whether any
- * apparent sparsity gain collapses to raw Shannon bit-budget / dimension scaling.
- */
-
+/** Compare random feature dictionaries at equal dimension and equal information budget. */
 import { createRng, randNormal } from './rng.ts';
 
 export type NonlinearityKind = 'linear' | 'tanh' | 'gelu' | 'cubic';
@@ -169,6 +161,7 @@ export interface EntropyScalingPoint {
 export interface FalsificationVerdictReport {
   readonly config: Required<FalsificationSuiteConfig>;
   readonly equalEntropySparsityP0: number;
+  /** Legacy labels encode only whether the joint 10% threshold was met. */
   readonly verdict: 'VERIFIED_EFFECT' | 'FALSIFIED_BIT_SCALING_ONLY';
   readonly phaseTransitionDetected: boolean;
   readonly binaryBaselinePoints: readonly SuperpositionPointMetrics[];
@@ -858,8 +851,8 @@ function armKey(arm: ArmName, p0: number, nonlinearity: NonlinearityKind): strin
 }
 
 /**
- * Runs the full matched-bit-budget falsification sweep comparing 1-bit binary
- * against 1.58-bit ternary, equal-parameter ternary, and matched-dimension
+ * Runs the full matched-budget simulation comparing 1-bit binary
+ * against variable-entropy ternary, equal-parameter ternary, and matched-dimension
  * Gaussian / spike-slab negative controls across loads, sparsities, and
  * linear/tanh/GELU/cubic nonlinearities.
  */
@@ -1171,33 +1164,16 @@ export function runTernarySuperpositionFalsificationSuite(
     ? 'VERIFIED_EFFECT'
     : 'FALSIFIED_BIT_SCALING_ONLY';
 
-  const summary =
-    verdict === 'FALSIFIED_BIT_SCALING_ONLY'
-      ? `FALSIFIED_BIT_SCALING_ONLY: Across p0 in [0, 0.9] and 4 nonlinearities (linear/tanh/gelu/cubic), ` +
-        `1.58-bit ternary weights yield zero genuine phase transition beyond Shannon bit-budget scaling D_t / D_1 = 1 / H(p0). ` +
-        `Best joint matched-budget excess over both 1-bit binary (${maxJointAdvantage.snrRatioVsBinary.toFixed(3)}x) and ` +
-        `matched-dimension Gaussian null (${maxJointAdvantage.snrRatioVsGaussianNull.toFixed(3)}x) occurs at ` +
-        `p0=${maxJointAdvantage.sparsityP0}, nl=${maxJointAdvantage.nonlinearity} (< 1.10x joint threshold).`
-      : `VERIFIED_EFFECT: Ternary achieved joint >= 1.10x matched-budget gain over both 1-bit binary ` +
-        `(${maxJointAdvantage.snrRatioVsBinary.toFixed(3)}x) and matched-dimension Gaussian null ` +
-        `(${maxJointAdvantage.snrRatioVsGaussianNull.toFixed(3)}x) at p0=${maxJointAdvantage.sparsityP0}, ` +
-        `nl=${maxJointAdvantage.nonlinearity}.`;
+  const summary = phaseTransitionDetected
+    ? 'At least one tested setting reached 1.10× both baselines on SNR or 6 dB load.'
+    : 'No tested setting reached 1.10× both baselines on SNR or 6 dB load.';
 
-  const p0PointThird = matchedBudgetComparisons.find(
-    (c) => Math.abs(c.sparsityP0 - 1 / 3) < 1e-6 && c.nonlinearity === 'linear'
-  );
-  const p0PointNine = matchedBudgetComparisons.find(
-    (c) => Math.abs(c.sparsityP0 - 0.9) < 1e-6 && c.nonlinearity === 'linear'
-  );
-  const p0PointNineCubic = matchedBudgetComparisons.find(
-    (c) => Math.abs(c.sparsityP0 - 0.9) < 1e-6 && c.nonlinearity === 'cubic'
-  );
-
+  // Retain the original JSON field name for existing readers.
   const honestTraps: string[] = [
-    `Equal-parameter illusion vs Shannon bit budget: at p0=1/3 (H=1.585 bits/weight), equal-parameter ternary matches 1-bit binary SNR (${p0PointThird ? p0PointThird.equalParamSnrRatioVsBinary.toFixed(3) : '1.00'}x) only by spending 1.585x more Shannon bits; under equal bit budget D_t = round(B/H), ternary suffers a ${p0PointThird ? p0PointThird.snrRatioVsBinaryMatchedBits.toFixed(3) : '0.63'}x SNR penalty.`,
-    `High-sparsity dimension inflation illusion: at p0=0.9 (H=0.569 bits/weight), matched-bit ternary gains ${p0PointNine ? p0PointNine.snrRatioVsBinaryMatchedBits.toFixed(3) : '1.75'}x linear SNR over 1-bit binary, but the matched-dimension Gaussian null at the same D_t=${p0PointNine ? p0PointNine.matchedDimensionDt : 337} achieves nearly identical SNR (ternary/Gaussian ratio=${p0PointNine ? p0PointNine.snrRatioVsGaussianNullAtDt.toFixed(3) : '1.00'}x), proving the gain comes from dimension expansion D_t ~ 1/H(p0), not ternary quantization.`,
-    `Sparsity-induced kurtosis amplifies 2+1 cubic intermodulation: at equal dimension D=${D1} and p0=0.9, pre-normalization kurtosis increases from 1.0 to ~10.0, raising the 2+1 cubic cross-term RMS by ${p0PointNineCubic ? p0PointNineCubic.cubic2Plus1CrossRatioEqualParamVsBinary.toFixed(3) : '1.19'}x over 1-bit binary (matching sqrt(1 + (kappa - 1)/M) around the coherent M/D mean-field component) while distinct-triple (3-way) cross-terms remain near ${p0PointNineCubic ? p0PointNineCubic.cubicTripleCrossRatioEqualParamVsBinary.toFixed(3) : '1.00'}x.`,
-    `Zero-vector fallback bias at extreme sparsity: for small D and p0 -> 1, P(all-zero row) = p0^D becomes non-negligible and requires explicit fallback guarding (0 fallbacks observed only when D * (1 - p0) >> 1).`,
+    'The bit budget uses entropy before normalization and rounds the dimension.',
+    'The Gaussian comparison matches dimension only.',
+    'An all-zero row is replaced by a randomly signed unit coordinate vector.',
+    'The 10% cutoff does not exclude smaller effects when the threshold is missed.',
   ];
 
   return {

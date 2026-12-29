@@ -113,7 +113,7 @@ test('generateFeatureDictionary enforces exact unit-norm rows and zero-vector gu
   assert.equal(applyNonlinearity(0, 'cubic'), 0);
 });
 
-test('Full falsification suite: determinism, exact p0->0 collapse, entropy scaling, cubic kurtosis, and verdict consistency', () => {
+test('Matched-budget simulation: determinism, exact p0->0 collapse, entropy scaling, cubic kurtosis, and verdict consistency', () => {
   const reportA = runTernarySuperpositionFalsificationSuite();
   const reportB = runTernarySuperpositionFalsificationSuite();
 
@@ -159,11 +159,11 @@ test('Full falsification suite: determinism, exact p0->0 collapse, entropy scali
     pNineCubic.cubic2Plus1CrossRatioEqualParamVsBinary > 1.12 &&
       pNineCubic.cubic2Plus1CrossRatioEqualParamVsBinary >
         pSixFiveCubic.cubic2Plus1CrossRatioEqualParamVsBinary,
-    `Expected monotonic 2+1 cubic cross-term kurtosis boost (>1.12x at p0=0.9), got ${pNineCubic.cubic2Plus1CrossRatioEqualParamVsBinary}`
+    `Expected higher 2+1 cubic cross-term RMS (>1.12x at p0=0.9), got ${pNineCubic.cubic2Plus1CrossRatioEqualParamVsBinary}`
   );
   assert.ok(
     Math.abs(pNineCubic.cubicTripleCrossRatioEqualParamVsBinary - 1.0) < 0.15,
-    `Expected distinct-triple cross-term invariance (~1.0x) at p0=0.9, got ${pNineCubic.cubicTripleCrossRatioEqualParamVsBinary}`
+    `Expected distinct-triple RMS ratio near one (~1.0x) at p0=0.9, got ${pNineCubic.cubicTripleCrossRatioEqualParamVsBinary}`
   );
 
   for (const nl of reportA.config.nonlinearities) {
